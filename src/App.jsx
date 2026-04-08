@@ -1,14 +1,26 @@
 import { useMemo, useState } from "react";
 
-const CATEGORY_COLORS = {
-  犯罪: { bg: "#fce7f3", text: "#9d174d", border: "#f9a8d4" },
-  重犯罪: { bg: "#dcfce7", text: "#166534", border: "#86efac" },
-  強盗: { bg: "#ffedd5", text: "#9a3412", border: "#fdba74" },
-  準重強盗: { bg: "#dbeafe", text: "#1d4ed8", border: "#93c5fd" },
-  中強盗: { bg: "#fee2e2", text: "#b91c1c", border: "#fca5a5" },
-  重強盗: { bg: "#ede9fe", text: "#6d28d9", border: "#c4b5fd" },
-  軽犯罪その他: { bg: "#fef3c7", text: "#92400e", border: "#fcd34d" },
-  国家転覆: { bg: "#e5e7eb", text: "#111827", border: "#9ca3af" },
+const ACCENT = {
+  bg: "#0b1220",
+  bg2: "#0f172a",
+  page: "#0a1020",
+  panel: "#111827",
+  panel2: "#182234",
+  panel3: "#1e293b",
+  border: "#334155",
+  borderSoft: "#263244",
+  text: "#e5e7eb",
+  subtext: "#94a3b8",
+  subtext2: "#cbd5e1",
+  chip: "#1f2937",
+  chipHover: "#273449",
+  chipActive: "#2563eb",
+  button: "#2563eb",
+  buttonHover: "#1d4ed8",
+  danger: "#dc2626",
+  dangerHover: "#b91c1c",
+  input: "#0f172a",
+  warnText: "#f87171",
 };
 
 const SEIZURE_ITEMS = [
@@ -32,10 +44,11 @@ const SEIZURE_ITEMS = [
 ];
 
 const SPECIAL_RULES = [
+  "同じ罪状は重複しない",
+  "指名手配分と現行犯分は重複する",
   "初犯は全体罰金額を最後に半額にする",
   "未遂は該当罪状ごとに半額にする",
   "求刑は最も重い罪の収監時間を対象とし、重複しない",
-  "同じ罪状で罰金を重複して徴収してはならない",
   "共犯罪は主犯と同じ金額・時間を手入力で処理する",
   "最低額の罪状は、入力額が最低額未満でも最低額を適用する",
 ];
@@ -142,14 +155,6 @@ function formatBool(value) {
   return value ? "〇" : "-";
 }
 
-function getCategoryStyle(category) {
-  return CATEGORY_COLORS[category] || {
-    bg: "#f3f4f6",
-    text: "#111827",
-    border: "#d1d5db",
-  };
-}
-
 function getFineDisplay(crime) {
   if (crime.fineType === "fixed") return formatYen(crime.fineValue);
   if (crime.fineType === "range") return `${formatYen(crime.fineMin)} ～ ${formatYen(crime.fineMax)}`;
@@ -180,17 +185,39 @@ function TabButton({ active, children, onClick }) {
     <button
       onClick={onClick}
       style={{
-        border: "none",
+        border: `1px solid ${active ? ACCENT.chipActive : ACCENT.border}`,
         padding: "10px 16px",
         borderRadius: "10px",
         cursor: "pointer",
-        fontWeight: "bold",
-        background: active ? "#111827" : "#e5e7eb",
-        color: active ? "#fff" : "#111827",
+        fontWeight: 700,
+        background: active ? ACCENT.chipActive : ACCENT.panel2,
+        color: ACCENT.text,
       }}
     >
       {children}
     </button>
+  );
+}
+
+function SectionCard({ title, children, subtext }) {
+  return (
+    <div
+      style={{
+        background: ACCENT.panel,
+        borderRadius: "16px",
+        padding: "18px",
+        border: `1px solid ${ACCENT.border}`,
+        boxShadow: "none",
+      }}
+    >
+      <div style={{ marginBottom: "14px" }}>
+        <h2 style={{ margin: 0, fontSize: "20px", color: ACCENT.text }}>{title}</h2>
+        {subtext ? (
+          <p style={{ margin: "6px 0 0", color: ACCENT.subtext, fontSize: "13px" }}>{subtext}</p>
+        ) : null}
+      </div>
+      {children}
+    </div>
   );
 }
 
@@ -208,7 +235,9 @@ function CrimeChipSection({
       const hitCategory =
         chipCategoryFilter === "すべて" || crime.category === chipCategoryFilter;
       const keyword = chipSearchText.trim().toLowerCase();
-      const hitSearch = !keyword || crime.name.toLowerCase().includes(keyword);
+      const hitSearch =
+        !keyword ||
+        `${crime.name} ${crime.category} ${crime.note || ""}`.toLowerCase().includes(keyword);
       return hitCategory && hitSearch;
     });
   }, [crimes, chipCategoryFilter, chipSearchText]);
@@ -228,10 +257,13 @@ function CrimeChipSection({
           value={chipCategoryFilter}
           onChange={(e) => setChipCategoryFilter(e.target.value)}
           style={{
-            padding: "8px 10px",
-            border: "1px solid #d1d5db",
+            padding: "9px 11px",
+            border: `1px solid ${ACCENT.border}`,
             borderRadius: "10px",
             fontSize: "13px",
+            background: ACCENT.input,
+            color: ACCENT.text,
+            minWidth: "160px",
           }}
         >
           {categories.map((category) => (
@@ -247,11 +279,13 @@ function CrimeChipSection({
           value={chipSearchText}
           onChange={(e) => setChipSearchText(e.target.value)}
           style={{
-            padding: "8px 10px",
-            border: "1px solid #d1d5db",
+            padding: "9px 11px",
+            border: `1px solid ${ACCENT.border}`,
             borderRadius: "10px",
             minWidth: "220px",
             fontSize: "13px",
+            background: ACCENT.input,
+            color: ACCENT.text,
           }}
         />
       </div>
@@ -260,32 +294,40 @@ function CrimeChipSection({
         style={{
           display: "flex",
           flexWrap: "wrap",
-          gap: "6px",
+          gap: "7px",
         }}
       >
-        {filteredCrimes.map((crime) => {
-          const color = getCategoryStyle(crime.category);
-          return (
-            <button
-              key={crime.name}
-              onClick={() => onAddCrime(crime)}
-              title={`${crime.category} / ${crime.name}`}
-              style={{
-                border: `1px solid ${color.border}`,
-                background: color.bg,
-                color: color.text,
-                borderRadius: "999px",
-                padding: "5px 9px",
-                cursor: "pointer",
-                fontSize: "12px",
-                lineHeight: 1.2,
-                whiteSpace: "nowrap",
-              }}
-            >
-              {crime.name}
-            </button>
-          );
-        })}
+        {filteredCrimes.map((crime) => (
+          <button
+            key={crime.name}
+            onClick={() => onAddCrime(crime)}
+            title={`${crime.category} / ${crime.name}`}
+            style={{
+              border: `1px solid ${ACCENT.borderSoft}`,
+              background: ACCENT.chip,
+              color: ACCENT.subtext2,
+              borderRadius: "8px",
+              padding: "6px 10px",
+              cursor: "pointer",
+              fontSize: "12px",
+              lineHeight: 1.2,
+              whiteSpace: "nowrap",
+              fontWeight: 600,
+            }}
+            onMouseOver={(e) => {
+              e.currentTarget.style.background = ACCENT.chipHover;
+              e.currentTarget.style.borderColor = ACCENT.border;
+              e.currentTarget.style.color = ACCENT.text;
+            }}
+            onMouseOut={(e) => {
+              e.currentTarget.style.background = ACCENT.chip;
+              e.currentTarget.style.borderColor = ACCENT.borderSoft;
+              e.currentTarget.style.color = ACCENT.subtext2;
+            }}
+          >
+            {crime.name}
+          </button>
+        ))}
       </div>
     </div>
   );
@@ -298,6 +340,7 @@ export default function App() {
   const [chipCategoryFilter, setChipCategoryFilter] = useState("すべて");
   const [chipSearchText, setChipSearchText] = useState("");
   const [firstOffense, setFirstOffense] = useState(false);
+  const [inputMode, setInputMode] = useState("現行犯");
   const [selected, setSelected] = useState([]);
 
   const categories = useMemo(
@@ -305,10 +348,9 @@ export default function App() {
     []
   );
 
-  const filteredCrimes = useMemo(() => {
+  const filteredListCrimes = useMemo(() => {
     return CRIMES.filter((crime) => {
-      const hitCategory =
-        categoryFilter === "すべて" || crime.category === categoryFilter;
+      const hitCategory = categoryFilter === "すべて" || crime.category === categoryFilter;
       const keyword = search.trim().toLowerCase();
       const text = `${crime.name} ${crime.category} ${crime.note || ""}`.toLowerCase();
       const hitSearch = !keyword || text.includes(keyword);
@@ -322,6 +364,7 @@ export default function App() {
       {
         id: `${crime.name}-${Date.now()}-${Math.random()}`,
         ...crime,
+        mode: inputMode,
         manualFine: crime.fineType === "fixed" ? crime.fineValue : "",
         prisonManual:
           crime.prisonType === "fixed"
@@ -391,69 +434,166 @@ export default function App() {
 
   const subtotal = computedRows.reduce((sum, row) => sum + row.calcFine, 0);
   const total = firstOffense ? Math.floor(subtotal / 2) : subtotal;
+
   const maxPrisonRow = computedRows.reduce(
     (max, row) => (row.calcPrison > max.calcPrison ? row : max),
     { calcPrison: 0, calcPrisonLabel: "無", name: "-" }
   );
 
+  const duplicateRows = useMemo(() => {
+    const map = new Map();
+    for (const item of selected) {
+      map.set(item.name, (map.get(item.name) || 0) + 1);
+    }
+    return Array.from(map.entries())
+      .filter(([, count]) => count >= 2)
+      .map(([name, count]) => ({ name, count }));
+  }, [selected]);
+
+  const selectedGroups = useMemo(() => {
+    const groups = new Map();
+    for (const item of selected) {
+      const key = `${item.name}|${item.mode}`;
+      if (!groups.has(key)) {
+        groups.set(key, { item, count: 0 });
+      }
+      groups.get(key).count += 1;
+    }
+    return Array.from(groups.values());
+  }, [selected]);
+
+  const removeSelectedInstance = (name, mode) => {
+    setSelected((prev) => {
+      const index = prev.findIndex((item) => item.name === name && item.mode === mode);
+      if (index === -1) return prev;
+      const next = [...prev];
+      next.splice(index, 1);
+      return next;
+    });
+  };
+
   return (
     <div
       style={{
         minHeight: "100vh",
-        background: "#f3f4f6",
+        background: ACCENT.page,
         padding: "20px",
-        fontFamily: "sans-serif",
-        color: "#111827",
+        fontFamily: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+        color: ACCENT.text,
       }}
     >
-      <div style={{ maxWidth: "1600px", margin: "0 auto" }}>
+      <div style={{ maxWidth: "1200px", margin: "0 auto" }}>
         <div
           style={{
-            background: "#fff",
+            background: `linear-gradient(180deg, ${ACCENT.bg} 0%, ${ACCENT.bg2} 100%)`,
             borderRadius: "16px",
             padding: "24px",
-            boxShadow: "0 4px 20px rgba(0,0,0,0.06)",
+            border: "1px solid transparent",
+            boxShadow: "none",
             marginBottom: "20px",
+            textAlign: "center",
           }}
         >
-          <h1 style={{ margin: 0, fontSize: "34px" }}>ストグラ警察 罰金計算サイト</h1>
-          <p style={{ marginTop: "8px", color: "#6b7280" }}>
-            計算・罪状確認・補足情報をタブで切り替え
+          <h1 style={{ margin: 0, fontSize: "32px", color: ACCENT.text }}>
+            罰金計算
+          </h1>
+          <p style={{ marginTop: "8px", color: ACCENT.subtext }}>
+            計算・罪状一覧・補足をタブで切り替えて利用できます。
           </p>
         </div>
 
-        <div style={{ display: "flex", gap: "10px", marginBottom: "20px" }}>
-          <TabButton active={activeTab === "calculator"} onClick={() => setActiveTab("calculator")}>
-            計算
-          </TabButton>
-          <TabButton active={activeTab === "list"} onClick={() => setActiveTab("list")}>
-            罪状一覧
-          </TabButton>
-          <TabButton active={activeTab === "info"} onClick={() => setActiveTab("info")}>
-            補足
-          </TabButton>
+        <div style={{ display: "flex", gap: "10px", marginBottom: "20px", flexWrap: "wrap" }}>
+          <TabButton active={activeTab === "calculator"} onClick={() => setActiveTab("calculator")}> 計算 </TabButton>
+          <TabButton active={activeTab === "list"} onClick={() => setActiveTab("list")}> 罪状一覧 </TabButton>
+          <TabButton active={activeTab === "info"} onClick={() => setActiveTab("info")}> 補足 </TabButton>
         </div>
 
         {activeTab === "calculator" && (
           <>
+            <SectionCard title="選択中の罪状">
+              {selected.length === 0 ? (
+                <p style={{ color: ACCENT.subtext, margin: 0 }}>罪状を追加すると、ここに表示されます。</p>
+              ) : (
+                <div
+                  style={{
+                    display: "flex",
+                    flexWrap: "wrap",
+                    gap: "10px",
+                    maxHeight: "120px",
+                    overflowY: "auto",
+                    paddingRight: "4px",
+                  }}
+                >
+                  {selectedGroups.map(({ item, count }) => (
+                    <div
+                      key={`${item.name}-${item.mode}`}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "6px",
+                        padding: "8px 12px",
+                        borderRadius: "8px",
+                        background: item.mode === "指名手配分" ? ACCENT.danger : ACCENT.panel2,
+                        border: `1px solid ${ACCENT.border}`,
+                        color: ACCENT.text,
+                        fontSize: "13px",
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      <span style={{ fontWeight: 600 }}>{item.name}</span>
+                      {count > 1 && <span>x{count}</span>}
+                      <button
+                        onClick={() => removeSelectedInstance(item.name, item.mode)}
+                        style={{
+                          border: "none",
+                          background: "transparent",
+                          color: ACCENT.text,
+                          cursor: "pointer",
+                          fontSize: "16px",
+                          lineHeight: 1,
+                          padding: 0,
+                        }}
+                        aria-label={`${item.name} を削除`}
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </SectionCard>
+
             <div
               style={{
                 display: "grid",
-                gridTemplateColumns: "1.1fr 0.9fr",
+                gridTemplateColumns: "minmax(0, 1.2fr) minmax(300px, 0.8fr)",
                 gap: "20px",
-                alignItems: "start",
                 marginBottom: "20px",
+                marginTop: "30px",
+                alignItems: "start",
               }}
             >
-              <div
-                style={{
-                  background: "#fff",
-                  borderRadius: "16px",
-                  padding: "20px",
-                  boxShadow: "0 4px 20px rgba(0,0,0,0.06)",
-                }}
-              >
-                <h2 style={{ marginTop: 0, marginBottom: "12px" }}>罪状追加</h2>
+              <SectionCard title="罪状追加" subtext="クリックして罪状を追加してください">
+                <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", marginBottom: "14px" }}>
+                  {[["現行犯", ACCENT.chipActive], ["指名手配分", ACCENT.button]].map(([mode, bg]) => (
+                    <button
+                      key={mode}
+                      onClick={() => setInputMode(mode)}
+                      style={{
+                        border: `1px solid ${inputMode === mode ? ACCENT.chipActive : ACCENT.border}`,
+                        borderRadius: "8px",
+                        padding: "8px 12px",
+                        background: inputMode === mode ? bg : ACCENT.panel2,
+                        color: ACCENT.text,
+                        cursor: "pointer",
+                        fontSize: "13px",
+                        fontWeight: 700,
+                      }}
+                    >
+                      {mode}
+                    </button>
+                  ))}
+                </div>
                 <CrimeChipSection
                   crimes={CRIMES}
                   onAddCrime={addCrime}
@@ -463,243 +603,58 @@ export default function App() {
                   setChipSearchText={setChipSearchText}
                   categories={categories}
                 />
-              </div>
+              </SectionCard>
 
               <div style={{ display: "grid", gap: "20px" }}>
-                <div
-                  style={{
-                    background: "#fff",
-                    borderRadius: "16px",
-                    padding: "20px",
-                    boxShadow: "0 4px 20px rgba(0,0,0,0.06)",
-                  }}
-                >
-                  <h2 style={{ marginTop: 0 }}>計算設定</h2>
-                  <label style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                <SectionCard title="計算設定">
+                  <label
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "8px",
+                      color: ACCENT.subtext2,
+                    }}
+                  >
                     <input
                       type="checkbox"
                       checked={firstOffense}
                       onChange={(e) => setFirstOffense(e.target.checked)}
                     />
-                    初犯（最後に全体半額）
+                    初犯（全体半額）
                   </label>
-                </div>
+                </SectionCard>
 
-                <div
-                  style={{
-                    background: "#fff",
-                    borderRadius: "16px",
-                    padding: "20px",
-                    boxShadow: "0 4px 20px rgba(0,0,0,0.06)",
-                  }}
-                >
-                  <h2 style={{ marginTop: 0 }}>結果</h2>
-                  <p>小計: {formatYen(subtotal)}</p>
-                  <p style={{ fontWeight: "bold", fontSize: "22px" }}>合計: {formatYen(total)}</p>
-                  <p>
-                    最長プリズン: {maxPrisonRow.calcPrisonLabel}
-                    {maxPrisonRow.name !== "-" ? `（${maxPrisonRow.name}）` : ""}
-                  </p>
-                </div>
+                <SectionCard title="結果">
+                  <div style={{ display: "grid", gap: "10px" }}>
+                    <div>
+                      <div style={{ fontSize: "14px", color: ACCENT.subtext }}>小計</div>
+                      <div style={{ fontSize: "24px", fontWeight: "bold", color: ACCENT.text }}>
+                        {formatYen(subtotal)}
+                      </div>
+                    </div>
+                    <div>
+                      <div style={{ fontSize: "14px", color: ACCENT.subtext }}>合計</div>
+                      <div style={{ fontSize: "24px", fontWeight: "bold", color: ACCENT.text }}>
+                        {formatYen(total)}
+                      </div>
+                    </div>
+                    <div>
+                      <div style={{ fontSize: "14px", color: ACCENT.subtext }}>最長プリズン</div>
+                      <div style={{ fontSize: "18px", color: ACCENT.text }}>
+                        {maxPrisonRow.calcPrisonLabel}
+                      </div>
+                    </div>
+                  </div>
+                </SectionCard>
               </div>
             </div>
 
-            <div
-              style={{
-                background: "#fff",
-                borderRadius: "16px",
-                padding: "20px",
-                boxShadow: "0 4px 20px rgba(0,0,0,0.06)",
-              }}
-            >
-              <h2 style={{ marginTop: 0 }}>選択中の罪状</h2>
-
-              {selected.length === 0 ? (
-                <p style={{ color: "#6b7280" }}>まだ罪状が追加されていません。</p>
-              ) : (
-                <div style={{ display: "grid", gap: "14px" }}>
-                  {computedRows.map((item) => {
-                    const color = getCategoryStyle(item.category);
-
-                    return (
-                      <div
-                        key={item.id}
-                        style={{
-                          border: "1px solid #e5e7eb",
-                          borderRadius: "14px",
-                          padding: "16px",
-                          background: "#fafafa",
-                        }}
-                      >
-                        <div
-                          style={{
-                            display: "flex",
-                            justifyContent: "space-between",
-                            gap: "12px",
-                            alignItems: "start",
-                          }}
-                        >
-                          <div style={{ flex: 1 }}>
-                            <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center", marginBottom: "8px" }}>
-                              <strong>{item.name}</strong>
-                              <span
-                                style={{
-                                  display: "inline-block",
-                                  padding: "4px 8px",
-                                  borderRadius: "999px",
-                                  background: color.bg,
-                                  color: color.text,
-                                  border: `1px solid ${color.border}`,
-                                  fontSize: "12px",
-                                  fontWeight: "bold",
-                                }}
-                              >
-                                {item.category}
-                              </span>
-                            </div>
-
-                            <div style={{ color: "#4b5563", marginBottom: "10px", fontSize: "14px" }}>
-                              罰金表示: {getFineDisplay(item)} / プリズン表示: {getPrisonDisplay(item)}
-                            </div>
-
-                            {(item.fineType === "range" ||
-                              item.fineType === "minimum" ||
-                              item.fineType === "same_as_master") && (
-                              <div style={{ marginBottom: "10px" }}>
-                                <label style={{ display: "block", marginBottom: "6px" }}>罰金額入力</label>
-                                <input
-                                  type="number"
-                                  value={item.manualFine}
-                                  onChange={(e) => updateSelected(item.id, "manualFine", e.target.value)}
-                                  style={{
-                                    padding: "8px 10px",
-                                    borderRadius: "8px",
-                                    border: "1px solid #d1d5db",
-                                    width: "220px",
-                                  }}
-                                />
-                                {item.fineType === "minimum" && (
-                                  <div style={{ color: "#b45309", fontSize: "12px", marginTop: "4px" }}>
-                                    最低額: {formatYen(item.fineMin)}
-                                  </div>
-                                )}
-                              </div>
-                            )}
-
-                            {item.fineType === "tiered" && (
-                              <div style={{ marginBottom: "10px" }}>
-                                <label style={{ display: "block", marginBottom: "6px" }}>個数入力</label>
-                                <input
-                                  type="number"
-                                  value={item.quantity}
-                                  onChange={(e) => updateSelected(item.id, "quantity", e.target.value)}
-                                  style={{
-                                    padding: "8px 10px",
-                                    borderRadius: "8px",
-                                    border: "1px solid #d1d5db",
-                                    width: "160px",
-                                  }}
-                                />
-                                <div style={{ fontSize: "12px", color: "#6b7280", marginTop: "4px" }}>
-                                  {item.fineTiers.map((tier) => tier.label).join(" / ")}
-                                </div>
-                              </div>
-                            )}
-
-                            {item.prisonType === "range" && (
-                              <div style={{ marginBottom: "10px" }}>
-                                <label style={{ display: "block", marginBottom: "6px" }}>プリズン時間入力（分）</label>
-                                <input
-                                  type="number"
-                                  value={item.prisonManual}
-                                  onChange={(e) => updateSelected(item.id, "prisonManual", e.target.value)}
-                                  style={{
-                                    padding: "8px 10px",
-                                    borderRadius: "8px",
-                                    border: "1px solid #d1d5db",
-                                    width: "160px",
-                                  }}
-                                />
-                              </div>
-                            )}
-
-                            {item.prisonType === "same_as_master" && (
-                              <div style={{ marginBottom: "10px" }}>
-                                <label style={{ display: "block", marginBottom: "6px" }}>プリズン時間入力（主犯と同じ）</label>
-                                <input
-                                  type="number"
-                                  value={item.prisonManual}
-                                  onChange={(e) => updateSelected(item.id, "prisonManual", e.target.value)}
-                                  style={{
-                                    padding: "8px 10px",
-                                    borderRadius: "8px",
-                                    border: "1px solid #d1d5db",
-                                    width: "160px",
-                                  }}
-                                />
-                              </div>
-                            )}
-
-                            {item.attemptAllowed && (
-                              <label style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "10px" }}>
-                                <input
-                                  type="checkbox"
-                                  checked={item.attemptChecked}
-                                  onChange={(e) => updateSelected(item.id, "attemptChecked", e.target.checked)}
-                                />
-                                未遂（この罪状の罰金を半額）
-                              </label>
-                            )}
-
-                            <div style={{ fontSize: "14px", color: "#374151" }}>
-                              計算後罰金: <strong>{formatYen(item.calcFine)}</strong>
-                              {" / "}
-                              プリズン: <strong>{item.calcPrisonLabel}</strong>
-                            </div>
-                          </div>
-
-                          <button
-                            onClick={() => removeSelected(item.id)}
-                            style={{
-                              border: "none",
-                              background: "#ef4444",
-                              color: "#fff",
-                              borderRadius: "8px",
-                              padding: "8px 12px",
-                              cursor: "pointer",
-                            }}
-                          >
-                            削除
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
           </>
         )}
 
         {activeTab === "list" && (
-          <div
-            style={{
-              background: "#fff",
-              borderRadius: "16px",
-              padding: "20px",
-              boxShadow: "0 4px 20px rgba(0,0,0,0.06)",
-            }}
-          >
-            <h2 style={{ marginTop: 0 }}>罪状一覧</h2>
-
-            <div
-              style={{
-                display: "flex",
-                gap: "10px",
-                flexWrap: "wrap",
-                marginBottom: "16px",
-              }}
-            >
+          <SectionCard title="罪状一覧">
+            <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", marginBottom: "16px" }}>
               <input
                 type="text"
                 placeholder="刑法名・カテゴリ・備考で検索"
@@ -707,9 +662,11 @@ export default function App() {
                 onChange={(e) => setSearch(e.target.value)}
                 style={{
                   padding: "10px 12px",
-                  border: "1px solid #d1d5db",
+                  border: `1px solid ${ACCENT.border}`,
                   borderRadius: "10px",
                   minWidth: "260px",
+                  background: ACCENT.input,
+                  color: ACCENT.text,
                 }}
               />
 
@@ -718,8 +675,10 @@ export default function App() {
                 onChange={(e) => setCategoryFilter(e.target.value)}
                 style={{
                   padding: "10px 12px",
-                  border: "1px solid #d1d5db",
+                  border: `1px solid ${ACCENT.border}`,
                   borderRadius: "10px",
+                  background: ACCENT.input,
+                  color: ACCENT.text,
                 }}
               >
                 {categories.map((category) => (
@@ -730,122 +689,153 @@ export default function App() {
               </select>
             </div>
 
-            <div style={{ overflowX: "auto", maxHeight: "700px", overflowY: "auto" }}>
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "14px" }}>
-                <thead style={{ position: "sticky", top: 0, background: "#f9fafb", zIndex: 1 }}>
+            <div style={{ overflowX: "hidden", maxHeight: "700px", overflowY: "auto" }}>
+              <table
+                style={{
+                  width: "100%",
+                  borderCollapse: "collapse",
+                  fontSize: "13px",
+                  tableLayout: "fixed",
+                }}
+              >
+                <thead style={{ position: "sticky", top: 0, background: ACCENT.panel3, zIndex: 1 }}>
                   <tr>
-                    {["刑法名", "カテゴリ", "罰金額", "プリズン時間", "白市民パス", "ガンライセンス", "備考", ""].map((head) => (
-                      <th
-                        key={head}
-                        style={{
-                          padding: "12px 10px",
-                          textAlign: "left",
-                          borderBottom: "1px solid #e5e7eb",
-                          whiteSpace: "nowrap",
-                        }}
-                      >
-                        {head}
-                      </th>
-                    ))}
+                    <th style={{ width: "18%", padding: "12px 10px", textAlign: "left", borderBottom: `1px solid ${ACCENT.border}`, whiteSpace: "nowrap" }}>
+                      刑法名
+                    </th>
+                    <th style={{ width: "10%", padding: "12px 10px", textAlign: "left", borderBottom: `1px solid ${ACCENT.border}`, whiteSpace: "nowrap" }}>
+                      カテゴリ
+                    </th>
+                    <th style={{ width: "16%", padding: "12px 10px", textAlign: "left", borderBottom: `1px solid ${ACCENT.border}`, whiteSpace: "nowrap" }}>
+                      罰金額
+                    </th>
+                    <th style={{ width: "10%", padding: "12px 10px", textAlign: "left", borderBottom: `1px solid ${ACCENT.border}`, whiteSpace: "nowrap" }}>
+                      プリズン時間
+                    </th>
+                    <th style={{ width: "8%", padding: "12px 10px", textAlign: "left", borderBottom: `1px solid ${ACCENT.border}`, whiteSpace: "nowrap" }}>
+                      白市民パス
+                    </th>
+                    <th style={{ width: "9%", padding: "12px 10px", textAlign: "left", borderBottom: `1px solid ${ACCENT.border}`, whiteSpace: "nowrap" }}>
+                      ガンライセンス
+                    </th>
+                    <th style={{ width: "21%", padding: "12px 10px", textAlign: "left", borderBottom: `1px solid ${ACCENT.border}`, whiteSpace: "nowrap" }}>
+                      備考
+                    </th>
+                    <th style={{ width: "8%", padding: "12px 10px", textAlign: "left", borderBottom: `1px solid ${ACCENT.border}`, whiteSpace: "nowrap" }}></th>
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredCrimes.map((crime) => {
-                    const color = getCategoryStyle(crime.category);
-                    return (
-                      <tr key={crime.name}>
-                        <td style={{ padding: "12px 10px", borderBottom: "1px solid #f1f5f9", verticalAlign: "top" }}>
-                          {crime.name}
-                        </td>
-                        <td style={{ padding: "12px 10px", borderBottom: "1px solid #f1f5f9", verticalAlign: "top" }}>
-                          <span
-                            style={{
-                              display: "inline-block",
-                              padding: "4px 8px",
-                              borderRadius: "999px",
-                              background: color.bg,
-                              color: color.text,
-                              border: `1px solid ${color.border}`,
-                              fontSize: "12px",
-                              fontWeight: "bold",
-                            }}
-                          >
-                            {crime.category}
-                          </span>
-                        </td>
-                        <td style={{ padding: "12px 10px", borderBottom: "1px solid #f1f5f9", verticalAlign: "top" }}>
-                          {getFineDisplay(crime)}
-                        </td>
-                        <td style={{ padding: "12px 10px", borderBottom: "1px solid #f1f5f9", verticalAlign: "top" }}>
-                          {getPrisonDisplay(crime)}
-                        </td>
-                        <td style={{ padding: "12px 10px", borderBottom: "1px solid #f1f5f9", verticalAlign: "top" }}>
-                          {formatBool(crime.revokeWhitePass)}
-                        </td>
-                        <td style={{ padding: "12px 10px", borderBottom: "1px solid #f1f5f9", verticalAlign: "top" }}>
-                          {formatBool(crime.revokeGunLicense)}
-                        </td>
-                        <td style={{ padding: "12px 10px", borderBottom: "1px solid #f1f5f9", verticalAlign: "top", minWidth: "260px" }}>
-                          {crime.note || "-"}
-                        </td>
-                        <td style={{ padding: "12px 10px", borderBottom: "1px solid #f1f5f9", verticalAlign: "top" }}>
-                          <button
-                            onClick={() => addCrime(crime)}
-                            style={{
-                              border: "none",
-                              background: "#111827",
-                              color: "#fff",
-                              padding: "8px 12px",
+                  {filteredListCrimes.map((crime) => (
+                    <tr key={crime.name}>
+                      <td
+                        style={{
+                          padding: "12px 10px",
+                          borderBottom: `1px solid ${ACCENT.border}`,
+                          verticalAlign: "top",
+                          whiteSpace: "nowrap",
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                        }}
+                        title={crime.name}
+                      >
+                        {crime.name}
+                      </td>
+                      <td style={{ padding: "12px 10px", borderBottom: `1px solid ${ACCENT.border}`, verticalAlign: "top" }}>
+                        <span
+                          style={{
+                            display: "inline-block",
+                            padding: "4px 8px",
                               borderRadius: "8px",
-                              cursor: "pointer",
-                              whiteSpace: "nowrap",
-                            }}
-                          >
-                            追加
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
+                            background: ACCENT.chip,
+                            color: ACCENT.text,
+                            border: `1px solid ${ACCENT.border}`,
+                            fontSize: "11px",
+                            fontWeight: 700,
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          {crime.category}
+                        </span>
+                      </td>
+                      <td style={{ padding: "12px 10px", borderBottom: `1px solid ${ACCENT.border}`, verticalAlign: "top" }}>
+                        {getFineDisplay(crime)}
+                      </td>
+                      <td
+                        style={{
+                          padding: "12px 10px",
+                          borderBottom: `1px solid ${ACCENT.border}`,
+                          verticalAlign: "top",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {getPrisonDisplay(crime)}
+                      </td>
+                      <td style={{ padding: "12px 10px", borderBottom: `1px solid ${ACCENT.border}`, verticalAlign: "top" }}>
+                        {formatBool(crime.revokeWhitePass)}
+                      </td>
+                      <td style={{ padding: "12px 10px", borderBottom: `1px solid ${ACCENT.border}`, verticalAlign: "top" }}>
+                        {formatBool(crime.revokeGunLicense)}
+                      </td>
+                      <td
+                        style={{
+                          padding: "12px 10px",
+                          borderBottom: `1px solid ${ACCENT.border}`,
+                          verticalAlign: "top",
+                          overflowWrap: "anywhere",
+                        }}
+                      >
+                        {crime.note || "-"}
+                      </td>
+                      <td style={{ padding: "12px 10px", borderBottom: `1px solid ${ACCENT.border}`, verticalAlign: "top" }}>
+                        <button
+                          onClick={() => addCrime(crime)}
+                          style={{
+                            border: "none",
+                            background: ACCENT.button,
+                            color: "#fff",
+                            padding: "8px 10px",
+                            borderRadius: "8px",
+                            cursor: "pointer",
+                            whiteSpace: "nowrap",
+                            fontWeight: 700,
+                            fontSize: "12px",
+                          }}
+                        >
+                          追加
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
-          </div>
+          </SectionCard>
         )}
 
         {activeTab === "info" && (
-          <div style={{ display: "grid", gap: "20px" }}>
-            <div
-              style={{
-                background: "#fff",
-                borderRadius: "16px",
-                padding: "20px",
-                boxShadow: "0 4px 20px rgba(0,0,0,0.06)",
-              }}
-            >
-              <h2 style={{ marginTop: 0 }}>押収品一覧</h2>
-              <ul style={{ margin: 0, paddingLeft: "20px", lineHeight: 1.8 }}>
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+              gap: "20px",
+              alignItems: "start",
+            }}
+          >
+            <SectionCard title="押収品一覧">
+              <ul style={{ margin: 0, paddingLeft: "20px", lineHeight: 1.8, textAlign: "left" }}>
                 {SEIZURE_ITEMS.map((item) => (
                   <li key={item}>{item}</li>
                 ))}
               </ul>
-            </div>
+            </SectionCard>
 
-            <div
-              style={{
-                background: "#fff",
-                borderRadius: "16px",
-                padding: "20px",
-                boxShadow: "0 4px 20px rgba(0,0,0,0.06)",
-              }}
-            >
-              <h2 style={{ marginTop: 0 }}>特別ルール</h2>
-              <ul style={{ margin: 0, paddingLeft: "20px", lineHeight: 1.8 }}>
+            <SectionCard title="特別ルール">
+              <ul style={{ margin: 0, paddingLeft: "20px", lineHeight: 1.8, textAlign: "left" }}>
                 {SPECIAL_RULES.map((rule) => (
                   <li key={rule}>{rule}</li>
                 ))}
               </ul>
-            </div>
+            </SectionCard>
           </div>
         )}
       </div>
