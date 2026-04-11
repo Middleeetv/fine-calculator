@@ -53,6 +53,21 @@ const SPECIAL_RULES = [
   "最低額の罪状は、入力額が最低額未満でも最低額を適用する",
 ];
 
+const CATEGORY_COLORS = {
+  "犯罪": "#e57373",
+  "重犯罪": "#ffb74d",
+  "強盗": "#f48fb1",
+  "準重強盗": "#ba68c8",
+  "中強盗": "#81c784",
+  "重強盗": "#64b5f6",
+  "軽犯罪その他": "#ffd54f",
+  "国家転覆": "#4db6ac",
+};
+
+const getTextColor = (category) => {
+  return "#000"; // 全て黒文字
+};
+
 const CRIMES = [
   { name: "道路交通法違反", category: "犯罪", fineType: "fixed", fineValue: 200000, prisonType: "none", prisonLabel: "無", revokeWhitePass: false, revokeGunLicense: true, note: "", attemptAllowed: false },
   { name: "特殊車両危険運転罪", category: "犯罪", fineType: "fixed", fineValue: 1000000, prisonType: "fixed", prisonValue: 5, prisonLabel: "5min", revokeWhitePass: false, revokeGunLicense: false, note: "", attemptAllowed: false },
@@ -242,6 +257,15 @@ function CrimeChipSection({
     });
   }, [crimes, chipCategoryFilter, chipSearchText]);
 
+  const groupedCrimes = useMemo(() => {
+    const sorted = [...filteredCrimes].sort((a, b) => a.category.localeCompare(b.category));
+    return sorted.reduce((acc, crime) => {
+      if (!acc[crime.category]) acc[crime.category] = [];
+      acc[crime.category].push(crime);
+      return acc;
+    }, {});
+  }, [filteredCrimes]);
+
   return (
     <div>
       <div
@@ -293,40 +317,51 @@ function CrimeChipSection({
       <div
         style={{
           display: "flex",
-          flexWrap: "wrap",
-          gap: "7px",
+          flexDirection: "column",
+          gap: "10px",
         }}
       >
-        {filteredCrimes.map((crime) => (
-          <button
-            key={crime.name}
-            onClick={() => onAddCrime(crime)}
-            title={`${crime.category} / ${crime.name}`}
+        {Object.entries(groupedCrimes).map(([category, crimes]) => (
+          <div
+            key={category}
             style={{
-              border: `1px solid ${ACCENT.borderSoft}`,
-              background: ACCENT.chip,
-              color: ACCENT.subtext2,
-              borderRadius: "8px",
-              padding: "6px 10px",
-              cursor: "pointer",
-              fontSize: "12px",
-              lineHeight: 1.2,
-              whiteSpace: "nowrap",
-              fontWeight: 600,
-            }}
-            onMouseOver={(e) => {
-              e.currentTarget.style.background = ACCENT.chipHover;
-              e.currentTarget.style.borderColor = ACCENT.border;
-              e.currentTarget.style.color = ACCENT.text;
-            }}
-            onMouseOut={(e) => {
-              e.currentTarget.style.background = ACCENT.chip;
-              e.currentTarget.style.borderColor = ACCENT.borderSoft;
-              e.currentTarget.style.color = ACCENT.subtext2;
+              display: "flex",
+              flexWrap: "wrap",
+              gap: "7px",
             }}
           >
-            {crime.name}
-          </button>
+            {crimes.map((crime) => (
+              <button
+                key={crime.name}
+                onClick={() => onAddCrime(crime)}
+                title={`${crime.category} / ${crime.name}`}
+                style={{
+                  border: `1px solid ${CATEGORY_COLORS[crime.category] || ACCENT.borderSoft}`,
+                  background: CATEGORY_COLORS[crime.category] || ACCENT.chip,
+                  color: getTextColor(crime.category),
+                  borderRadius: "8px",
+                  padding: "8px 12px",
+                  cursor: "pointer",
+                  fontSize: "14px",
+                  lineHeight: 1.2,
+                  whiteSpace: "nowrap",
+                  fontWeight: 600,
+                }}
+                onMouseOver={(e) => {
+                  e.currentTarget.style.background = CATEGORY_COLORS[crime.category] || ACCENT.chipHover;
+                  e.currentTarget.style.borderColor = ACCENT.border;
+                  e.currentTarget.style.color = getTextColor(crime.category);
+                }}
+                onMouseOut={(e) => {
+                  e.currentTarget.style.background = CATEGORY_COLORS[crime.category] || ACCENT.chip;
+                  e.currentTarget.style.borderColor = CATEGORY_COLORS[crime.category] || ACCENT.borderSoft;
+                  e.currentTarget.style.color = getTextColor(crime.category);
+                }}
+              >
+                {crime.name}
+              </button>
+            ))}
+          </div>
         ))}
       </div>
     </div>
@@ -478,7 +513,7 @@ export default function App() {
         minHeight: "100vh",
         background: ACCENT.page,
         padding: "20px",
-        fontFamily: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+        fontFamily: "'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'YuGothic', 'Meiryo', 'Arial', sans-serif",
         color: ACCENT.text,
       }}
     >
@@ -562,6 +597,14 @@ export default function App() {
                 </div>
               )}
             </SectionCard>
+
+            {duplicateRows.length > 0 && (
+              <div style={{ marginTop: "20px", marginBottom: "20px" }}>
+                <p style={{ color: ACCENT.warnText, margin: 0, fontSize: "14px", fontWeight: 600 }}>
+                  同じ罪状が複数選択されています: {duplicateRows.map(d => `${d.name}(${d.count}個)`).join(', ')}
+                </p>
+              </div>
+            )}
 
             <div
               style={{
@@ -746,9 +789,9 @@ export default function App() {
                             display: "inline-block",
                             padding: "4px 8px",
                               borderRadius: "8px",
-                            background: ACCENT.chip,
-                            color: ACCENT.text,
-                            border: `1px solid ${ACCENT.border}`,
+                            background: CATEGORY_COLORS[crime.category] || ACCENT.chip,
+                            color: getTextColor(crime.category),
+                            border: `1px solid ${CATEGORY_COLORS[crime.category] || ACCENT.border}`,
                             fontSize: "11px",
                             fontWeight: 700,
                             whiteSpace: "nowrap",
